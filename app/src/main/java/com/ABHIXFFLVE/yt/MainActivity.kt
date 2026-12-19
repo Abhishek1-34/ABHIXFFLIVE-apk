@@ -3,137 +3,167 @@ package com.ABHIXFFLVE.yt
 import android.app.Activity
 import android.os.Bundle
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.provider.Settings
 import android.view.Gravity
 import android.widget.*
-import android.content.pm.PackageManager
 import rikka.shizuku.Shizuku
 
 class MainActivity : Activity() {
 
     private lateinit var status: TextView
     private val requestCode = 1001
+    private val folderRequest = 2001
 
     private val permissionListener =
-        Shizuku.OnRequestPermissionResultListener { code, result ->
-            if (code == requestCode) updateStatus()
-        }
+        Shizuku.OnRequestPermissionResultListener { _, _ -> updateStatus() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         Shizuku.addRequestPermissionResultListener(permissionListener)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(25, 35, 25, 25)
-            setBackgroundColor(Color.rgb(13, 20, 34))
+            gravity = Gravity.CENTER
+            setPadding(28, 30, 28, 30)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(9, 9, 15))
+            }
+        }
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(24, 30, 24, 30)
+            background = GradientDrawable().apply {
+                setColor(Color.rgb(22, 17, 35))
+                cornerRadius = 28f
+                setStroke(2, Color.rgb(150, 65, 255))
+            }
         }
 
         val title = TextView(this).apply {
             text = "ABHIXFFLIVE"
-            textSize = 30f
+            textSize = 27f
+            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(25, 217, 139))
+            setTextColor(Color.rgb(190, 100, 255))
         }
 
-        val version = TextView(this).apply {
-            text = "CONTROL PANEL  •  VERSION 2.0"
-            textSize = 13f
+        val subtitle = TextView(this).apply {
+            text = "CONTROL PANEL"
+            textSize = 12f
             gravity = Gravity.CENTER
             setTextColor(Color.LTGRAY)
         }
 
         status = TextView(this).apply {
-            textSize = 16f
+            textSize = 17f
             gravity = Gravity.CENTER
-            setPadding(10, 25, 10, 25)
+            setPadding(10, 30, 10, 30)
         }
 
-        val shizukuButton = button("GRANT SHIZUKU PERMISSION") {
-            try {
-                if (!Shizuku.pingBinder()) {
-                    toast("Please start Shizuku first")
-                } else if (Shizuku.checkSelfPermission() ==
-                    PackageManager.PERMISSION_GRANTED) {
-                    toast("Shizuku already granted")
-                } else {
-                    Shizuku.requestPermission(requestCode)
+        val open = Button(this).apply {
+            text = "OPEN FLOATING PANEL"
+            isAllCaps = false
+            setOnClickListener { openPanel() }
+        }
+
+        val permission = Button(this).apply {
+            text = "GRANT SHIZUKU PERMISSION"
+            isAllCaps = false
+            setOnClickListener {
+                try {
+                    if (!Shizuku.pingBinder()) {
+                        toast("Start Shizuku first")
+                    } else if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
+                        toast("Permission already granted")
+                    } else {
+                        Shizuku.requestPermission(requestCode)
+                    }
+                } catch (_: Exception) {
+                    toast("Shizuku is not ready")
                 }
-            } catch (e: Exception) {
-                toast("Shizuku is not ready")
             }
         }
 
-        val overlayButton = button("ALLOW DISPLAY OVER OTHER APPS") {
-            if (!Settings.canDrawOverlays(this)) {
-                val intent = Intent(
-                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:$packageName")
-                )
-                startActivity(intent)
-            } else {
-                toast("Overlay permission already granted")
+        val overlay = Button(this).apply {
+            text = "ALLOW FLOATING WINDOW"
+            isAllCaps = false
+            setOnClickListener {
+                if (!Settings.canDrawOverlays(this@MainActivity)) {
+                    startActivity(Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    ))
+                } else toast("Overlay already allowed")
             }
         }
 
-        val floatingButton = button("START FLOATING PANEL") {
-            if (!Settings.canDrawOverlays(this)) {
-                toast("Allow overlay permission first")
-                return@button
-            }
-            val intent = Intent(this, FloatingService::class.java)
-            startService(intent)
-            toast("Floating panel started")
-        }
-
-        root.addView(title)
-        root.addView(version)
-        root.addView(status)
-        root.addView(shizukuButton)
-        root.addView(overlayButton)
-        root.addView(floatingButton)
-
+        card.addView(title)
+        card.addView(subtitle)
+        card.addView(status)
+        card.addView(open)
+        card.addView(permission)
+        card.addView(overlay)
+        root.addView(card)
         setContentView(root)
         updateStatus()
     }
 
-    private fun button(label: String, action: () -> Unit): Button {
-        return Button(this).apply {
-            text = label
-            isAllCaps = false
-            setOnClickListener { action() }
+    private fun openPanel() {
+        if (!Settings.canDrawOverlays(this)) {
+            toast("Allow floating window permission first")
+            startActivity(Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            ))
+            return
+        }
+
+        val prefs = getSharedPreferences("abhix", MODE_PRIVATE)
+        if (prefs.getString("folder", null) == null) {
+            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+            startActivityForResult(intent, folderRequest)
+        } else {
+            startFloating()
         }
     }
 
+    @Deprecated("Legacy activity result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == folderRequest && resultCode == RESULT_OK) {
+            val uri = data?.data ?: return
+            contentResolver.takePersistableUriPermission(
+                uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+            getSharedPreferences("abhix", MODE_PRIVATE)
+                .edit().putString("folder", uri.toString()).apply()
+            startFloating()
+        }
+    }
+
+    private fun startFloating() {
+        val intent = Intent(this, FloatingService::class.java)
+        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(intent)
+        else startService(intent)
+    }
+
     private fun updateStatus() {
-        val ready = try {
-            Shizuku.pingBinder()
-        } catch (e: Exception) {
-            false
-        }
-
+        val ready = try { Shizuku.pingBinder() } catch (_: Exception) { false }
         val granted = try {
-            ready && Shizuku.checkSelfPermission() ==
-                PackageManager.PERMISSION_GRANTED
-        } catch (e: Exception) {
-            false
-        }
+            ready && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        } catch (_: Exception) { false }
 
-        val overlay = Settings.canDrawOverlays(this)
-
-        status.text =
-            "SHIZUKU: ${if (ready) "● ON" else "● OFF"}\n" +
-            "PERMISSION: ${if (granted) "● GRANTED" else "● NOT GRANTED"}\n" +
-            "OVERLAY: ${if (overlay) "● ALLOWED" else "● NOT ALLOWED"}"
-
-        status.setTextColor(
-            if (ready && granted && overlay)
-                Color.rgb(25, 217, 139) else Color.YELLOW
-        )
+        status.text = if (granted) "💚 SHIZUKU PERMISSION GRANTED"
+                      else "❤️ SHIZUKU PERMISSION NOT GRANTED"
+        status.setTextColor(if (granted) Color.GREEN else Color.RED)
     }
 
     override fun onResume() {
@@ -146,7 +176,6 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-    }
+    private fun toast(s: String) =
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
 }
