@@ -140,6 +140,24 @@ class MainActivity : Activity() {
             .show()
     }
 
+
+    private fun showOverlayPermissionPrompt() {
+        if (Settings.canDrawOverlays(this)) return
+
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Floating Panel Permission")
+            .setMessage("Allow Display Over Other Apps to use the ABHIXFFLIVE floating panel.")
+            .setCancelable(false)
+            .setPositiveButton("ALLOW") { _, _ ->
+                startActivity(Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                ))
+            }
+            .setNegativeButton("EXIT") { _, _ -> finish() }
+            .show()
+    }
+
     private fun openPanel() {
         if (!Settings.canDrawOverlays(this)) {
             toast("Allow floating window permission first")
@@ -193,7 +211,10 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::status.isInitialized) updateStatus()
+        if (::status.isInitialized) {
+            updateStatus()
+            if (!Settings.canDrawOverlays(this)) showOverlayPermissionPrompt()
+        }
     }
 
     override fun onDestroy() {
