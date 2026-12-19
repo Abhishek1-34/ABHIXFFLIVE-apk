@@ -113,6 +113,29 @@ class MainActivity : Activity() {
         root.addView(card)
         setContentView(root)
         updateStatus()
+        showAllFilesAccessPrompt()
+    }
+
+
+    private fun showAllFilesAccessPrompt() {
+        if (Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()) return
+
+        android.app.AlertDialog.Builder(this)
+            .setTitle("ABHIXFFLIVE Permission")
+            .setMessage("Allow All Files Access to continue using ABHIXFFLIVE.")
+            .setCancelable(false)
+            .setPositiveButton("ALLOW") { _, _ ->
+                try {
+                    startActivity(Intent(
+                        Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                        Uri.parse("package:$packageName")
+                    ))
+                } catch (_: Exception) {
+                    startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                }
+            }
+            .setNegativeButton("EXIT") { _, _ -> finish() }
+            .show()
     }
 
     private fun openPanel() {
