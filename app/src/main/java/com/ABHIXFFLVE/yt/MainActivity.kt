@@ -211,10 +211,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (::status.isInitialized) {
-            updateStatus()
-            if (!Settings.canDrawOverlays(this)) showOverlayPermissionPrompt()
-        }
+        if (::status.isInitialized) updateStatus()
     }
 
     override fun onDestroy() {
